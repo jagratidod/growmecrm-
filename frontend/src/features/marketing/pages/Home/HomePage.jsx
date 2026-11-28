@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import FeatureDetails from './FeatureDetails';
 import GettingStarted from './GettingStarted';
+import DeviceShowcaseSection from './DeviceShowcaseSection';
 import './home.css';
 import './homepage-layout.css';
 
@@ -112,6 +113,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      <DeviceShowcaseSection />
 
       <section className="growme-container growme-feature-directory" id="features" aria-labelledby="growme-features-title" data-growme-reveal>
         <h2 id="growme-features-title">Explore GrowMe.</h2>
