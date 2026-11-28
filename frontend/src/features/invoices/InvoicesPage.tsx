@@ -3,6 +3,8 @@ import { LeadsSidebar } from '../leads/components/LeadsSidebar'
 import { useSettings } from '../../context/SettingsContext'
 import { useToast } from '../../components/ui/Toast'
 import { invoicesService, type InvoiceItem } from '../../services/invoicesService'
+import { bookingsService } from '../../services/bookingsService'
+import type { Booking } from '../../types/booking.types'
 import {
   FileText,
   Plus,
@@ -54,6 +56,27 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
   const [tripName, setTripName] = useState('')
   const [amount, setAmount] = useState('')
   const [dueDate, setDueDate] = useState('')
+  const [linkedBookingId, setLinkedBookingId] = useState('')
+  const [availableBookings, setAvailableBookings] = useState<Booking[]>([])
+
+  useEffect(() => {
+    if (isNewModalOpen) {
+      bookingsService.getBookings().then((res) => setAvailableBookings(res.bookings || [])).catch(() => {})
+    }
+  }, [isNewModalOpen])
+
+  const handleBookingSelect = (bookingId: string) => {
+    setLinkedBookingId(bookingId)
+    if (!bookingId) return
+    const b = availableBookings.find((item) => item.id === bookingId)
+    if (b) {
+      if (b.customerName) setCustName(b.customerName)
+      if (b.phone) setCustPhone(b.phone)
+      if (b.destination) setTripName(b.destination)
+      const balance = Math.max(0, (b.totalAmount || 0) - (b.amountPaid || 0))
+      setAmount(String(balance || b.totalAmount || ''))
+    }
+  }
 
   const [isSaving, setIsSaving] = useState(false)
 
@@ -66,6 +89,7 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
         customerName: custName.trim(),
         customerPhone: custPhone.trim(),
         destination: tripName.trim(),
+        linkedBookingId: linkedBookingId || undefined,
         dueDate: dueDate || undefined,
         totalAmount: Number(amount),
       })
@@ -76,7 +100,8 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
       setTripName('')
       setAmount('')
       setDueDate('')
-      toast({ type: 'success', title: 'Invoice created' })
+      setLinkedBookingId('')
+      toast({ type: 'success', title: 'Invoice created & synced with booking' })
     } catch (error) {
       toast({ type: 'error', title: 'Could not create invoice', description: (error as Error).message })
     } finally {
@@ -340,6 +365,29 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
             </div>
 
             <form onSubmit={handleCreateInvoice} className="space-y-4">
+              {availableBookings.length > 0 && (
+                <div className="p-3 bg-purple-50/70 rounded-2xl border border-purple-100">
+                  <label className="block text-[11px] font-bold text-purple-900 mb-1">
+                    Link to Existing Booking (Optional)
+                  </label>
+                  <select
+                    value={linkedBookingId}
+                    onChange={(e) => handleBookingSelect(e.target.value)}
+                    className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-purple-200 bg-white text-slate-800 focus:outline-none focus:border-brand"
+                  >
+                    <option value="">-- No linked booking (Stand-alone Invoice) --</option>
+                    {availableBookings.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.customerName} · {b.destination} (Due: ₹{Math.max(0, b.totalAmount - b.amountPaid).toLocaleString('en-IN')})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-purple-600 mt-1">
+                    Selecting a booking autofills customer details and syncs payments.
+                  </p>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Customer / Traveller Name *

@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { Invoice, IInvoice } from '../models/Invoice';
 import { Organization } from '../models/Organization';
+import { autoDetectBookingForInvoice, syncBookingFromInvoices } from '../services/bookingFinanceSync';
 
 const formatInvoice = (inv: IInvoice) => ({
   id: inv._id.toString(),
@@ -148,6 +149,9 @@ export const createInvoice = async (req: AuthenticatedRequest, res: Response): P
 
     const invoiceNumber = await generateNextInvoiceNumber(orgId);
 
+    // Auto-detect linked booking if not explicitly provided
+    const finalBookingId = linkedBookingId || (await autoDetectBookingForInvoice(orgId, customerPhone, customerName, destination));
+
     const defaultItems = Array.isArray(items) && items.length > 0
       ? items
       : [
@@ -166,7 +170,7 @@ export const createInvoice = async (req: AuthenticatedRequest, res: Response): P
       customerPhone: customerPhone ? customerPhone.trim() : '',
       customerEmail: customerEmail ? customerEmail.trim() : '',
       destination: destination ? destination.trim() : '',
-      linkedBookingId: linkedBookingId || '',
+      linkedBookingId: finalBookingId || '',
       issueDate: issueDate ? new Date(issueDate) : new Date(),
       dueDate: dueDate ? new Date(dueDate) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       totalAmount: Number(totalAmount),
@@ -178,6 +182,11 @@ export const createInvoice = async (req: AuthenticatedRequest, res: Response): P
     });
 
     await newInvoice.save();
+
+    // Reconcile and synchronize booking amountPaid & status
+    if (finalBookingId) {
+      await syncBookingFromInvoices(finalBookingId, orgId);
+    }
 
     res.status(201).json({
       message: 'Tax invoice created successfully',
@@ -216,6 +225,7 @@ export const updateInvoice = async (req: AuthenticatedRequest, res: Response): P
       return;
     }
 
+    const oldBookingId = invoice.linkedBookingId;
     if (customerName !== undefined) invoice.customerName = customerName.trim();
     if (customerPhone !== undefined) invoice.customerPhone = customerPhone.trim();
     if (customerEmail !== undefined) invoice.customerEmail = customerEmail.trim();
@@ -231,6 +241,15 @@ export const updateInvoice = async (req: AuthenticatedRequest, res: Response): P
     if (notes !== undefined) invoice.notes = notes;
 
     await invoice.save();
+
+    // Reconcile and synchronize booking payments
+    const targetBookingId = invoice.linkedBookingId || oldBookingId;
+    if (targetBookingId) {
+      await syncBookingFromInvoices(targetBookingId, orgId);
+    }
+    if (oldBookingId && invoice.linkedBookingId && oldBookingId !== invoice.linkedBookingId) {
+      await syncBookingFromInvoices(oldBookingId, orgId);
+    }
 
     res.status(200).json({
       message: 'Invoice updated successfully',
@@ -266,6 +285,11 @@ export const recordPayment = async (req: AuthenticatedRequest, res: Response): P
 
     await invoice.save();
 
+    // Reconcile and synchronize linked booking payments
+    if (invoice.linkedBookingId) {
+      await syncBookingFromInvoices(invoice.linkedBookingId, orgId);
+    }
+
     res.status(200).json({
       message: 'Payment recorded successfully',
       invoice: formatInvoice(invoice),
@@ -286,6 +310,11 @@ export const deleteInvoice = async (req: AuthenticatedRequest, res: Response): P
     if (!invoice) {
       res.status(404).json({ error: 'Invoice not found' });
       return;
+    }
+
+    // Reconcile linked booking if invoice is removed
+    if (invoice.linkedBookingId) {
+      await syncBookingFromInvoices(invoice.linkedBookingId, orgId);
     }
 
     res.status(200).json({
