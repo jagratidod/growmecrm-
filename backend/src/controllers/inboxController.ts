@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { Conversation } from '../models/Conversation';
 import { Types } from 'mongoose';
+import { sendWhatsAppTextMessage } from '../services/whatsappService';
 
 // Helper to format conversation response with id as string
 const formatConversation = (conv: any) => ({
@@ -192,6 +193,13 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response): Pro
     }
 
     await conversation.save();
+
+    // If channel is WhatsApp and message is from agent, dispatch to WhatsApp Cloud API
+    if (conversation.channel === 'whatsapp' && sender === 'agent' && conversation.contactPhone) {
+      sendWhatsAppTextMessage(organizationId, conversation.contactPhone, content.trim()).catch((err) => {
+        console.error('[Inbox Outbound WhatsApp Error]:', err);
+      });
+    }
 
     res.status(200).json({
       message: newMessage,
