@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../types';
 import { Conversation } from '../models/Conversation';
 import { Types } from 'mongoose';
 import { sendWhatsAppTextMessage } from '../services/whatsappService';
+import { broadcastRealtimeEvent } from '../utils/realtimeEvents';
 
 // Helper to format conversation response with id as string
 const formatConversation = (conv: any) => ({
@@ -163,6 +164,10 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response): Pro
   try {
     const { id } = req.params;
     const organizationId = req.user?.organizationId;
+    if (!organizationId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
     const { content, sender = 'agent' } = req.body;
 
     if (!content || !content.trim()) {
@@ -193,6 +198,20 @@ export const sendMessage = async (req: AuthenticatedRequest, res: Response): Pro
     }
 
     await conversation.save();
+
+    broadcastRealtimeEvent(organizationId, {
+      type: 'message:new',
+      data: {
+        conversationId: conversation._id.toString(),
+        contactName: conversation.contactName,
+        contactPhone: conversation.contactPhone,
+        channel: conversation.channel,
+        lastMessage: conversation.lastMessage,
+        lastMessageTime: conversation.lastMessageTime,
+        unreadCount: conversation.unreadCount,
+        message: newMessage,
+      },
+    });
 
     // If channel is WhatsApp and message is from agent, dispatch to WhatsApp Cloud API
     if (conversation.channel === 'whatsapp' && sender === 'agent' && conversation.contactPhone) {

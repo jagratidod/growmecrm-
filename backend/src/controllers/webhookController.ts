@@ -6,6 +6,7 @@ import { workspaceAccess } from '../platform/access';
 import { intakeKey, saveIncomingLead } from '../services/leadIntake';
 import { leadsRemaining } from '../utils/quota';
 import { executeBotFlow, syncConversationMessage } from '../services/botRunner';
+import { broadcastRealtimeEvent } from '../utils/realtimeEvents';
 
 /**
  * Provider verification handshake (GET ?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...).
@@ -151,6 +152,13 @@ export const ingestLead = async (req: Request, res: Response): Promise<void> => 
         },
       ],
     }, suppliedEventId ? intakeKey(`webhook:${leadSource}`, suppliedEventId) : undefined);
+
+    broadcastRealtimeEvent(org._id, {
+      type: 'lead:new',
+      data: formatLead(newLead),
+      title: `🔥 New Lead: ${newLead.name}`,
+      description: `${newLead.destination || 'Inquiry'} via ${leadSource}`,
+    });
 
     res.status(created ? 201 : 200).json({
       success: true,
@@ -330,6 +338,15 @@ export const handleWhatsAppWebhook = async (req: Request, res: Response): Promis
 
     // 1. Sync customer message into Omnichannel Inbox Conversation thread
     await syncConversationMessage(org._id, senderName, formattedPhone, textBody, 'contact', 'whatsapp');
+
+    if (isNewLead && targetLead) {
+      broadcastRealtimeEvent(org._id, {
+        type: 'lead:new',
+        data: formatLead(targetLead),
+        title: `🔥 New Lead: ${targetLead.name}`,
+        description: `Inquiry via WhatsApp: "${textBody.slice(0, 50)}"`,
+      });
+    }
 
     // 2. Trigger automated Bot Flow Execution (Auto-reply, Tagging, Agent Assignment)
     await executeBotFlow(org._id, targetLead, textBody, isNewLead);

@@ -49,6 +49,11 @@ export const BillsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     void refreshBills()
+    const handleInvoicePaid = () => {
+      void refreshBills()
+    }
+    window.addEventListener('crm:invoice:paid', handleInvoicePaid)
+    return () => window.removeEventListener('crm:invoice:paid', handleInvoicePaid)
   }, [refreshBills])
 
   const updateFilter = <K extends keyof BillFilters>(key: K, value: BillFilters[K]) => {
