@@ -3,6 +3,7 @@ import { BotFlow, IBotFlow } from '../models/BotFlow';
 import { Lead, ILead } from '../models/Lead';
 import { Conversation, IConversation } from '../models/Conversation';
 import { sendWhatsAppTextMessage, sendWhatsAppChoicesMessage } from './whatsappService';
+import { broadcastRealtimeEvent } from '../utils/realtimeEvents';
 
 /**
  * Helper: Sync message into Omnichannel Conversation (Inbox)
@@ -42,6 +43,21 @@ export async function syncConversationMessage(
         conv.unreadCount = (conv.unreadCount || 0) + 1;
       }
       await conv.save();
+      broadcastRealtimeEvent(orgId, {
+        type: 'message:new',
+        data: {
+          conversationId: conv._id.toString(),
+          contactName: conv.contactName,
+          contactPhone: conv.contactPhone,
+          channel: conv.channel,
+          lastMessage: conv.lastMessage,
+          lastMessageTime: conv.lastMessageTime,
+          unreadCount: conv.unreadCount,
+          message: newMessage,
+        },
+        title: sender === 'contact' ? `💬 New WhatsApp from ${conv.contactName}` : undefined,
+        description: content,
+      });
       return conv;
     } else {
       conv = await Conversation.create({
@@ -58,6 +74,21 @@ export async function syncConversationMessage(
         isFavourite: false,
         assignedTo: 'Unassigned',
         messages: [newMessage],
+      });
+      broadcastRealtimeEvent(orgId, {
+        type: 'message:new',
+        data: {
+          conversationId: conv._id.toString(),
+          contactName: conv.contactName,
+          contactPhone: conv.contactPhone,
+          channel: conv.channel,
+          lastMessage: conv.lastMessage,
+          lastMessageTime: conv.lastMessageTime,
+          unreadCount: conv.unreadCount,
+          message: newMessage,
+        },
+        title: sender === 'contact' ? `💬 New Chat from ${conv.contactName}` : undefined,
+        description: content,
       });
       return conv;
     }

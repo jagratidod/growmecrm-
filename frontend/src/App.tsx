@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useEffect } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ToastProvider } from './components/ui/Toast'
+import { RealtimeProvider } from './context/RealtimeContext'
 import { AnnouncementBanner } from './components/ui/AnnouncementBanner'
 import { LeadsProvider } from './context/LeadsContext'
 import { BookingsProvider } from './context/BookingsContext'
@@ -168,39 +169,41 @@ export default function App() {
     <RouterProvider>
       <ToastProvider>
         <AuthProvider>
-          <WorkspaceAccess>
-          <LeadsProvider>
-            <BookingsProvider>
-              <TeamProvider>
-                <BillsProvider>
-                  <ItinerariesProvider>
-                    <PackagesProvider>
-                      <HotelsProvider>
-                        <SightseeingProvider>
-                          <HostPageProvider>
-                            <InboxProvider>
-                              <CalendarProvider>
-                                <CallLogProvider>
-                                  <SettingsProvider>
-                                    <RouteProgress />
-                                    <AnnouncementBanner />
-                                    <Suspense fallback={<div className="min-h-screen bg-canvas" role="status" aria-label="Loading page" />}>
-                                      <AppContent />
-                                    </Suspense>
-                                  </SettingsProvider>
-                                </CallLogProvider>
-                              </CalendarProvider>
-                            </InboxProvider>
-                          </HostPageProvider>
-                        </SightseeingProvider>
-                      </HotelsProvider>
-                    </PackagesProvider>
-                  </ItinerariesProvider>
-                </BillsProvider>
-              </TeamProvider>
-            </BookingsProvider>
-          </LeadsProvider>
-          </WorkspaceAccess>
+          <RealtimeProvider>
+            <WorkspaceAccess>
+            <LeadsProvider>
+              <BookingsProvider>
+                <TeamProvider>
+                  <BillsProvider>
+                    <ItinerariesProvider>
+                      <PackagesProvider>
+                        <HotelsProvider>
+                          <SightseeingProvider>
+                            <HostPageProvider>
+                              <InboxProvider>
+                                <CalendarProvider>
+                                  <CallLogProvider>
+                                    <SettingsProvider>
+                                      <RouteProgress />
+                                      <AnnouncementBanner />
+                                      <Suspense fallback={<div className="min-h-screen bg-canvas" role="status" aria-label="Loading page" />}>
+                                        <AppContent />
+                                      </Suspense>
+                                    </SettingsProvider>
+                                  </CallLogProvider>
+                                </CalendarProvider>
+                              </InboxProvider>
+                            </HostPageProvider>
+                          </SightseeingProvider>
+                        </HotelsProvider>
+                      </PackagesProvider>
+                    </ItinerariesProvider>
+                  </BillsProvider>
+                </TeamProvider>
+              </BookingsProvider>
+            </LeadsProvider>
+            </WorkspaceAccess>
+          </RealtimeProvider>
         </AuthProvider>
       </ToastProvider>
     </RouterProvider>
