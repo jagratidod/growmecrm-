@@ -1,7 +1,8 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   ArrowUpDown,
   Phone,
+  PhoneCall,
   Mail,
   MapPin,
   Calendar,
@@ -16,6 +17,7 @@ import {
   Share2,
   User,
 } from 'lucide-react'
+import { ActiveCallModal } from '../../../components/telephony/ActiveCallModal'
 import { useRouter } from '../../../context/RouterContext'
 import { useAuth } from '../../../context/AuthContext'
 import { useLeads } from '../../../context/LeadsContext'
@@ -108,6 +110,7 @@ export const LeadsTable: React.FC = () => {
   const { navigate } = useRouter()
   const { user } = useAuth()
   const canArchive = ['owner', 'admin', 'manager'].includes(user?.role || '')
+  const [callingLead, setCallingLead] = useState<Lead | null>(null)
   const { page: currentPage, totalPages, total } = pagination
   const pageSize = 10
   const handleSort = setSort
@@ -217,9 +220,20 @@ export const LeadsTable: React.FC = () => {
                 {/* Contact */}
                 <td className="py-3.5 px-4">
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-1 text-slate-700 font-medium">
+                    <div className="flex items-center gap-1.5 text-slate-700 font-medium group/call">
                       <Phone className="w-3 h-3 text-slate-400" />
                       <span>{lead.phone}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setCallingLead(lead)
+                        }}
+                        className="inline-flex items-center justify-center p-1 rounded-md text-emerald-600 hover:bg-emerald-50 transition cursor-pointer"
+                        title={`Call ${lead.name}`}
+                      >
+                        <PhoneCall className="w-3 h-3" />
+                      </button>
                     </div>
                     {lead.email && (
                       <div className="flex items-center gap-1 text-[11px] text-slate-400">
@@ -364,6 +378,17 @@ export const LeadsTable: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {callingLead && (
+        <ActiveCallModal
+          isOpen={Boolean(callingLead)}
+          leadId={callingLead.id}
+          leadName={callingLead.name}
+          leadPhone={callingLead.phone}
+          destination={callingLead.destination}
+          onClose={() => setCallingLead(null)}
+        />
+      )}
     </div>
   )
 }

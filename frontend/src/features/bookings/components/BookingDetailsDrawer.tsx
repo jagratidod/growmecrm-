@@ -8,7 +8,9 @@ import {
   CreditCard,
   Mail,
   Send,
+  PhoneCall,
 } from 'lucide-react'
+import { ActiveCallModal } from '../../../components/telephony/ActiveCallModal'
 import { useBookings } from '../../../context/BookingsContext'
 import { useToast } from '../../../components/ui/Toast'
 import { bookingsService } from '../../../services/bookingsService'
@@ -25,6 +27,9 @@ export const BookingDetailsDrawer: React.FC = () => {
   const [voucherEmail, setVoucherEmail] = useState('')
   const [voucherCustomMessage, setVoucherCustomMessage] = useState('')
   const [isSendingVoucher, setIsSendingVoucher] = useState(false)
+
+  // Active Call Dialer State
+  const [isCallModalOpen, setIsCallModalOpen] = useState(false)
 
   const [isSavingPayment, setIsSavingPayment] = useState(false)
   useEffect(() => {
@@ -159,9 +164,21 @@ export const BookingDetailsDrawer: React.FC = () => {
             {/* Quick Contacts */}
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-xl bg-canvas border border-slate-100">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">
-                  Phone
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wide block">
+                    Phone
+                  </span>
+                  {selectedBooking.phone && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCallModalOpen(true)}
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                      title="Call Traveller"
+                    >
+                      <PhoneCall className="w-3 h-3" /> Dial
+                    </button>
+                  )}
+                </div>
                 <span className="text-xs font-bold text-slate-800 mt-1 block truncate">
                   {selectedBooking.phone || 'N/A'}
                 </span>
@@ -429,6 +446,17 @@ export const BookingDetailsDrawer: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Active Call Dialer Modal */}
+      {isCallModalOpen && (
+        <ActiveCallModal
+          isOpen={isCallModalOpen}
+          leadName={selectedBooking.customerName}
+          leadPhone={selectedBooking.phone || ''}
+          destination={selectedBooking.destination}
+          onClose={() => setIsCallModalOpen(false)}
+        />
       )}
     </div>
   )

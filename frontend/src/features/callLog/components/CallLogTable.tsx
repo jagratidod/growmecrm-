@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Phone,
   PhoneCall,
@@ -12,6 +12,7 @@ import {
 import { useCallLog } from '../../../context/CallLogContext'
 import { useToast } from '../../../components/ui/Toast'
 import type { CallLogEntry } from '../../../types/callLog.types'
+import { ActiveCallModal } from '../../../components/telephony/ActiveCallModal'
 
 const outcomeStyles: Record<
   string,
@@ -50,8 +51,9 @@ const outcomeStyles: Record<
 }
 
 export const CallLogTable: React.FC = () => {
-  const { filteredCallLogs, deleteCallLog } = useCallLog()
+  const { filteredCallLogs, deleteCallLog, refreshCallLogs } = useCallLog()
   const { toast } = useToast()
+  const [callingEntry, setCallingEntry] = useState<CallLogEntry | null>(null)
 
   const handleDelete = (id: string, leadName: string) => {
     if (window.confirm(`Delete call log for ${leadName}?`)) {
@@ -148,13 +150,23 @@ export const CallLogTable: React.FC = () => {
 
                   {/* Actions */}
                   <td className="py-4 px-5 text-right">
-                    <button
-                      onClick={() => handleDelete(log.id, log.leadName)}
-                      className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                      title="Delete log entry"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        onClick={() => setCallingEntry(log)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 transition cursor-pointer"
+                        title="Call Customer Again"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>Call</span>
+                      </button>
+                      <button
+                        onClick={() => handleDelete(log.id, log.leadName)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        title="Delete log entry"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               )
@@ -203,17 +215,39 @@ export const CallLogTable: React.FC = () => {
                   <span>{formatTime(log.createdAt)}</span>
                 </div>
 
-                <button
-                  onClick={() => handleDelete(log.id, log.leadName)}
-                  className="text-slate-400 hover:text-rose-600 p-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setCallingEntry(log)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
+                  >
+                    <PhoneCall className="w-3 h-3" /> Call
+                  </button>
+                  <button
+                    onClick={() => handleDelete(log.id, log.leadName)}
+                    className="text-slate-400 hover:text-rose-600 p-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           )
         })}
       </div>
+
+      {/* Active Call Dialer Modal */}
+      {callingEntry && (
+        <ActiveCallModal
+          isOpen={Boolean(callingEntry)}
+          leadId={callingEntry.leadId}
+          leadName={callingEntry.leadName}
+          leadPhone={callingEntry.leadPhone}
+          onClose={() => setCallingEntry(null)}
+          onCallLogged={() => {
+            void refreshCallLogs()
+          }}
+        />
+      )}
     </div>
   )
 }

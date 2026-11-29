@@ -5,6 +5,8 @@ export type PredefinedOutcome =
   | 'Busy'
   | 'Wrong number'
 
+export type CallOutcome = PredefinedOutcome | string
+
 export interface CallLogEntry {
   id: string
   leadId?: string
@@ -13,6 +15,7 @@ export interface CallLogEntry {
   userName: string
   outcome: string
   notes?: string
+  durationSeconds?: number
   createdAt: string
 }
 

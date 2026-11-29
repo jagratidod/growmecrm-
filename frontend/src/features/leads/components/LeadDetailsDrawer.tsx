@@ -7,6 +7,7 @@ import React, { useState } from 'react'
 import {
   X,
   Phone,
+  PhoneCall,
   Mail,
   MapPin,
   Calendar,
@@ -18,6 +19,7 @@ import {
   MessageCircle,
   Plus,
 } from 'lucide-react'
+import { ActiveCallModal } from '../../../components/telephony/ActiveCallModal'
 import { useLeads } from '../../../context/LeadsContext'
 import { useToast } from '../../../components/ui/Toast'
 import type { LeadStage } from '../../../types/lead.types'
@@ -32,6 +34,7 @@ export const LeadDetailsDrawer: React.FC = () => {
   const { toast } = useToast()
 
   const [newNote, setNewNote] = useState('')
+  const [isCallModalOpen, setIsCallModalOpen] = useState(false)
 
   if (!selectedLead) return null
 
@@ -57,20 +60,6 @@ export const LeadDetailsDrawer: React.FC = () => {
     })
 
     setNewNote('')
-  }
-
-  const handleLogCall = async () => {
-    const logged = await addLeadActivity(selectedLead.id, {
-      type: 'call',
-      description: `Call logged for ${selectedLead.name}.`,
-      author: '',
-    })
-    if (!logged) return
-    toast({
-      type: 'info',
-      title: 'Call Logged',
-      description: `Recorded call to ${selectedLead.name}.`,
-    })
   }
 
   const handleLogWhatsApp = () => {
@@ -153,16 +142,16 @@ export const LeadDetailsDrawer: React.FC = () => {
           {/* Quick Communication Actions Bar */}
           <div className="grid grid-cols-4 gap-2">
             <button
-              onClick={handleLogCall}
-              className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-brand hover:bg-purple-50/50 text-slate-700 hover:text-brand transition shadow-xs group"
+              onClick={() => setIsCallModalOpen(true)}
+              className="flex flex-col items-center justify-center p-3 rounded-xl border border-emerald-200 hover:border-emerald-500 hover:bg-emerald-50/70 text-slate-700 hover:text-emerald-700 transition shadow-xs group cursor-pointer"
             >
-              <Phone className="w-4 h-4 text-slate-500 group-hover:text-brand mb-1" />
-              <span className="text-xs font-medium">Log call</span>
+              <PhoneCall className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition mb-1" />
+              <span className="text-xs font-semibold text-emerald-800">Call Now</span>
             </button>
 
             <button
               onClick={handleLogWhatsApp}
-              className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-700 hover:text-emerald-600 transition shadow-xs group"
+              className="flex flex-col items-center justify-center p-3 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 text-slate-700 hover:text-emerald-600 transition shadow-xs group cursor-pointer"
             >
               <MessageCircle className="w-4 h-4 text-slate-500 group-hover:text-emerald-600 mb-1" />
               <span className="text-xs font-medium">WhatsApp</span>
@@ -243,9 +232,19 @@ export const LeadDetailsDrawer: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-1">
-                <span className="text-slate-400 flex items-center gap-1 font-medium">
-                  <Phone className="w-3.5 h-3.5" /> Phone Number
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400 flex items-center gap-1 font-medium">
+                    <Phone className="w-3.5 h-3.5" /> Phone Number
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCallModalOpen(true)}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold hover:bg-emerald-100 transition cursor-pointer"
+                    title="Click to Call with Auto-Timer"
+                  >
+                    <PhoneCall className="w-3 h-3" /> Dial
+                  </button>
+                </div>
                 <p className="font-semibold text-slate-800">{selectedLead.phone}</p>
               </div>
 
@@ -403,6 +402,18 @@ export const LeadDetailsDrawer: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Active Call Dialer & Auto-Timer Modal */}
+      {isCallModalOpen && (
+        <ActiveCallModal
+          isOpen={isCallModalOpen}
+          leadId={selectedLead.id}
+          leadName={selectedLead.name}
+          leadPhone={selectedLead.phone}
+          destination={selectedLead.destination}
+          onClose={() => setIsCallModalOpen(false)}
+        />
+      )}
     </div>
   )
 }

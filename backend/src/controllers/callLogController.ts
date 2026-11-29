@@ -1,6 +1,8 @@
 import { Response } from 'express';
+import { isValidObjectId } from 'mongoose';
 import { AuthenticatedRequest } from '../types';
 import { CallLog, ICallLog } from '../models/CallLog';
+import { Lead } from '../models/Lead';
 
 const formatCallLog = (entry: ICallLog) => ({
   id: entry._id.toString(),
@@ -83,6 +85,26 @@ export const logCall = async (req: AuthenticatedRequest, res: Response): Promise
     });
 
     await newLog.save();
+
+    // If linked to a lead, automatically record call activity in the Lead's timeline
+    if (leadId && isValidObjectId(leadId)) {
+      const durationFormatted = durationSeconds
+        ? ` (${Math.floor(durationSeconds / 60)}m ${durationSeconds % 60}s)`
+        : '';
+      await Lead.updateOne(
+        { _id: leadId, organizationId: orgId },
+        {
+          $push: {
+            activities: {
+              type: 'call',
+              description: `Call with ${leadName}: ${outcome || 'Connected'}${durationFormatted}.${notes ? ` Notes: ${notes}` : ''}`,
+              timestamp: new Date(),
+              author: resolvedUserName,
+            },
+          },
+        }
+      ).catch((err) => console.error('[CallLog] Failed to append activity to lead:', err));
+    }
 
     res.status(201).json({
       message: 'Call logged successfully',
