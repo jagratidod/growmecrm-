@@ -83,7 +83,11 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!enabled) return
     window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
+    window.addEventListener('crm:lead:new', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('crm:lead:new', refresh)
+    }
   }, [enabled, refresh])
 
   const updateFilter = useCallback(<K extends keyof LeadFilters>(key: K, value: LeadFilters[K]) => {

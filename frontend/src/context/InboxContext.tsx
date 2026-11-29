@@ -5,6 +5,7 @@ import type { ChannelType, ChatFilterType, ChatConversation } from '../types/inb
 import { useToast } from '../components/ui/Toast'
 import { inboxService } from '../services/inboxService'
 import { useAuth } from './AuthContext'
+import type { RealtimeMessageEventData } from './RealtimeContext'
 
 interface InboxContextType {
   activeChannel: ChannelType
@@ -99,6 +100,64 @@ export const InboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setSelectedChat(chat)
   }
   const refreshConversations = useCallback(async () => { setRequestNumber((value) => value + 1) }, [])
+
+  // Listen to real-time incoming messages
+  useEffect(() => {
+    const handleRealtimeMessage = (e: Event) => {
+      const customEvent = e as CustomEvent<RealtimeMessageEventData>
+      const data = customEvent.detail
+      if (!data || !data.conversationId) return
+
+      // If this conversation is currently open, append the message live
+      if (data.message) {
+        const msg = data.message
+        setSelectedChat((current) => {
+          if (current && current.id === data.conversationId) {
+            const exists = current.messages?.some((m) => m.id === msg.id)
+            if (!exists) {
+              return {
+                ...current,
+                lastMessage: data.lastMessage || msg.content,
+                lastMessageTime: data.lastMessageTime || msg.timestamp,
+                messages: [...(current.messages || []), msg],
+              }
+            }
+          }
+          return current
+        })
+      }
+
+      // Update conversations sidebar list in real time
+      setConversations((prev) => {
+        const idx = prev.findIndex((c) => c.id === data.conversationId)
+        if (idx !== -1) {
+          const target = prev[idx]
+          const isCurrentChat = selectedId === data.conversationId
+          const updated = {
+            ...target,
+            lastMessage: data.lastMessage || data.message?.content || target.lastMessage,
+            lastMessageTime: data.lastMessageTime || data.message?.timestamp || target.lastMessageTime,
+            unreadCount: isCurrentChat
+              ? target.unreadCount
+              : data.unreadCount !== undefined
+              ? data.unreadCount
+              : target.unreadCount + 1,
+          }
+          const next = [...prev]
+          next.splice(idx, 1)
+          next.unshift(updated)
+          return next
+        } else {
+          // If message is for a new conversation not yet loaded in list
+          refreshConversations()
+          return prev
+        }
+      })
+    }
+
+    window.addEventListener('crm:message:new', handleRealtimeMessage)
+    return () => window.removeEventListener('crm:message:new', handleRealtimeMessage)
+  }, [selectedId, refreshConversations])
 
   // Filter conversations
   const filteredConversations = useMemo(() => {
