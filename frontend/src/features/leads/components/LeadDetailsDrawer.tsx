@@ -18,8 +18,10 @@ import {
   Archive,
   MessageCircle,
   Plus,
+  Sparkles,
 } from 'lucide-react'
 import { ActiveCallModal } from '../../../components/telephony/ActiveCallModal'
+import { AiLeadInsightsModal } from '../../../components/ai/AiLeadInsightsModal'
 import { useLeads } from '../../../context/LeadsContext'
 import { useToast } from '../../../components/ui/Toast'
 import type { LeadStage } from '../../../types/lead.types'
@@ -35,6 +37,7 @@ export const LeadDetailsDrawer: React.FC = () => {
 
   const [newNote, setNewNote] = useState('')
   const [isCallModalOpen, setIsCallModalOpen] = useState(false)
+  const [isAiInsightsOpen, setIsAiInsightsOpen] = useState(false)
 
   if (!selectedLead) return null
 
@@ -133,11 +136,18 @@ export const LeadDetailsDrawer: React.FC = () => {
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {!selectedLead.archivedAt && <div className="flex flex-wrap gap-2">
+          {!selectedLead.archivedAt && <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="gm-button"
               onClick={() => { setSelectedLead(null); navigate(`/follow-ups?lead=${encodeURIComponent(selectedLead.id)}`) }}>Schedule follow-up</button>
             {access?.modules.includes('bookings') && <button type="button" className="gm-button secondary"
               onClick={() => { setSelectedLead(null); navigate(`/bookings?lead=${encodeURIComponent(selectedLead.id)}`) }}>Create booking</button>}
+            <button
+              type="button"
+              onClick={() => setIsAiInsightsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-brand text-xs font-bold border border-purple-200 transition shadow-2xs cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> AI Lead Insights
+            </button>
           </div>}
           {/* Quick Communication Actions Bar */}
           <div className="grid grid-cols-4 gap-2">
@@ -412,6 +422,19 @@ export const LeadDetailsDrawer: React.FC = () => {
           leadPhone={selectedLead.phone}
           destination={selectedLead.destination}
           onClose={() => setIsCallModalOpen(false)}
+        />
+      )}
+
+      {/* AI Lead Insights Modal */}
+      {isAiInsightsOpen && (
+        <AiLeadInsightsModal
+          isOpen={isAiInsightsOpen}
+          leadName={selectedLead.name}
+          destination={selectedLead.destination}
+          budget={selectedLead.budget}
+          travellers={selectedLead.travelers}
+          stage={selectedLead.status}
+          onClose={() => setIsAiInsightsOpen(false)}
         />
       )}
     </div>

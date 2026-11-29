@@ -29,6 +29,7 @@ import settingsRoutes from './routes/settingsRoutes';
 import webhookRoutes from './routes/webhookRoutes';
 import superAdminRoutes from './routes/superAdminRoutes';
 import uploadRoutes from './routes/uploadRoutes';
+import aiRoutes from './routes/aiRoutes';
 
 
 
@@ -98,6 +99,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Root health check endpoint
 app.get('/api/health', (req, res) => {

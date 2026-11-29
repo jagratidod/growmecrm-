@@ -5,6 +5,8 @@ import { X, MapPin, Sparkles } from 'lucide-react'
 import { useItineraries } from '../../../context/ItinerariesContext'
 import { useToast } from '../../../components/ui/Toast'
 import type { ItineraryStatus } from '../../../types/itinerary.types'
+import { AiItineraryModal } from '../../../components/ai/AiItineraryModal'
+import type { GeneratedItinerary } from '../../../services/aiService'
 
 interface NewItineraryModalProps {
   isOpen: boolean
@@ -37,8 +39,17 @@ export const NewItineraryModal: React.FC<NewItineraryModalProps> = ({
   const [assignedTo, setAssignedTo] = useState('Unassigned')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
 
   if (!isOpen) return null
+
+  const handleApplyAiPlan = (aiPlan: GeneratedItinerary) => {
+    if (aiPlan.destination) setDestination(aiPlan.destination)
+    if (aiPlan.estimatedCost) setTotalAmount(aiPlan.estimatedCost)
+    const fullNotes = `${aiPlan.title}\n\n${aiPlan.summary}\n\n` +
+      aiPlan.days.map((d) => `Day ${d.dayNumber}: ${d.title}\n${d.dayPlan}`).join('\n\n')
+    setNotes(fullNotes)
+  }
 
   const handlePackageChange = (pkgName: string) => {
     setSelectedPackage(pkgName)
@@ -123,6 +134,26 @@ export const NewItineraryModal: React.FC<NewItineraryModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+          {/* AI Quick Generator Banner */}
+          <div className="flex items-center justify-between p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Sparkles className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-800 block">Draft Plan with AI</span>
+                <span className="text-[11px] text-slate-500 block">Auto-generates day-by-day plan, pricing & destination</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsAiModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> Auto-draft
+            </button>
+          </div>
+
           {/* Customer Name */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -343,6 +374,16 @@ export const NewItineraryModal: React.FC<NewItineraryModalProps> = ({
           </div>
         </form>
       </div>
+
+      {isAiModalOpen && (
+        <AiItineraryModal
+          isOpen={isAiModalOpen}
+          initialDestination={destination}
+          initialDays={4}
+          onClose={() => setIsAiModalOpen(false)}
+          onApply={handleApplyAiPlan}
+        />
+      )}
     </div>
   )
 }

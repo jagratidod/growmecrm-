@@ -10,12 +10,15 @@ import {
   Image as ImageIcon,
   Link as LinkIcon,
   Building2,
+  Sparkles,
 } from 'lucide-react'
 import { usePackages } from '../../../context/PackagesContext'
 import { useSightseeing } from '../../../context/SightseeingContext'
 import { useHotels } from '../../../context/HotelsContext'
 import { useToast } from '../../../components/ui/Toast'
 import type { PackageItineraryDay } from '../../../types/package.types'
+import { AiItineraryModal } from '../../../components/ai/AiItineraryModal'
+import type { GeneratedItinerary } from '../../../services/aiService'
 
 interface PackageItineraryFormProps {
   onNext: () => void
@@ -48,6 +51,30 @@ export const PackageItineraryForm: React.FC<PackageItineraryFormProps> = ({ onNe
       },
     ]
   })
+
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+  const handleApplyAiItinerary = (generated: GeneratedItinerary) => {
+    const newDays: PackageItineraryDay[] = generated.days.map((d, index) => ({
+      id: `day-${Date.now()}-${index + 1}`,
+      dayNumber: d.dayNumber,
+      title: d.title,
+      dayPlan: d.dayPlan,
+      hotelType: 'Partner Hotel',
+      stay: d.hotel || '',
+      meals: d.meals?.join(', ') || 'Breakfast, Dinner',
+      activities: d.activities?.join(', ') || '',
+      distance: '',
+      notes: '',
+      photos: [],
+    }))
+    setDays(newDays)
+    toast({
+      title: 'AI Plan Imported!',
+      description: `Generated ${newDays.length} days for ${generated.destination}`,
+      type: 'success',
+    })
+  }
 
   const [activeUrlDayId, setActiveUrlDayId] = useState<string | null>(null)
   const [photoUrlInput, setPhotoUrlInput] = useState('')
@@ -193,6 +220,27 @@ export const PackageItineraryForm: React.FC<PackageItineraryFormProps> = ({ onNe
         <p className="text-xs sm:text-sm text-slate-500 mt-1">
           Build the day-by-day plan — the stay, activities and photos on each day become its own page in the brochure PDF.
         </p>
+      </div>
+
+      {/* AI Assistant Generator Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200/80 shadow-xs gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-brand text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Sparkles className="w-5 h-5" />
+          </div>
+          <div>
+            <span className="text-sm font-bold text-slate-800 block">AI Itinerary Assistant</span>
+            <span className="text-xs text-slate-500 block">Auto-generate a complete multi-day schedule with hotels, meals & activities</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsAiModalOpen(true)}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer self-start sm:self-auto shrink-0"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Generate Plan with AI</span>
+        </button>
       </div>
 
       {/* Day Cards List */}
@@ -514,6 +562,17 @@ export const PackageItineraryForm: React.FC<PackageItineraryFormProps> = ({ onNe
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+
+      {/* AI Itinerary Modal */}
+      {isAiModalOpen && (
+        <AiItineraryModal
+          isOpen={isAiModalOpen}
+          initialDestination={activePackage?.destination || ''}
+          initialDays={days.length || 4}
+          onClose={() => setIsAiModalOpen(false)}
+          onApply={handleApplyAiItinerary}
+        />
+      )}
     </div>
   )
 }
