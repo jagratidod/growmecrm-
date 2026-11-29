@@ -4,6 +4,8 @@ import { Lead } from '../models/Lead';
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../types';
 import { BookingModel, IBooking } from '../models/Booking';
+import { Organization } from '../models/Organization';
+import { sendBookingVoucherEmail } from '../utils/emailService';
 
 // Helper to format Mongoose document to frontend-compatible Booking
 const formatBooking = (doc: IBooking) => {
@@ -330,5 +332,70 @@ export const deleteBooking = async (req: AuthenticatedRequest, res: Response): P
     res.status(200).json({ message: 'Booking deleted successfully', id: req.params.id });
   } catch (error: any) {
     res.status(500).json({ error: error.message || 'Error deleting booking' });
+  }
+};
+
+// 8. SEND BOOKING VOUCHER VIA EMAIL
+export const sendBookingVoucherEmailHandler = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const orgId = req.user?.organizationId;
+    const { id } = req.params;
+    const { email, customMessage } = req.body;
+
+    const booking = await BookingModel.findOne({ _id: id, organizationId: orgId });
+    if (!booking) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+
+    const targetEmail = (email || booking.email || '').trim();
+    if (!targetEmail) {
+      res.status(400).json({ error: 'A valid customer email is required to send the travel voucher' });
+      return;
+    }
+
+    // Fetch agency details for branding
+    const organization = await Organization.findById(orgId).select('name logoUrl').lean();
+    const agencyName = organization?.name || 'GrowMe CRM';
+
+    // If email was missing or updated, save it to the booking
+    if (email && email.trim() && booking.email !== email.trim()) {
+      booking.email = email.trim();
+      await booking.save();
+    }
+
+    const result = await sendBookingVoucherEmail({
+      toEmail: targetEmail,
+      recipientName: booking.customerName,
+      bookingId: booking._id.toString(),
+      destination: booking.destination,
+      departure: booking.departure,
+      returnDate: booking.returnDate,
+      travellers: booking.travellers || 1,
+      status: booking.status,
+      totalAmount: booking.totalAmount,
+      amountPaid: booking.amountPaid || 0,
+      packageTitle: booking.package,
+      organizationName: agencyName,
+      currency: booking.currency || 'INR',
+      customMessage: customMessage || undefined,
+      notes: booking.notes,
+    });
+
+    if (!result.success) {
+      res.status(500).json({ error: result.error || 'Failed to dispatch booking voucher email' });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: result.mocked
+        ? `Voucher simulated to ${targetEmail} (configure SMTP in backend/.env for live delivery)`
+        : `Booking voucher successfully sent to ${targetEmail}`,
+      mocked: result.mocked,
+    });
+  } catch (error: any) {
+    console.error('[BookingController] sendBookingVoucherEmailHandler error:', error);
+    res.status(500).json({ error: error.message || 'Error sending booking voucher email' });
   }
 };

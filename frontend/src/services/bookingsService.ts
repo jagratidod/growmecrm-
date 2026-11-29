@@ -63,4 +63,15 @@ export const bookingsService = {
       method: 'DELETE',
     });
   },
+
+  // 8. Send booking voucher via Email
+  async sendVoucherEmail(
+    id: string,
+    payload?: { email?: string; customMessage?: string }
+  ): Promise<{ success: boolean; message: string; mocked?: boolean }> {
+    return request<{ success: boolean; message: string; mocked?: boolean }>(`/bookings/${id}/send-voucher`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  },
 };

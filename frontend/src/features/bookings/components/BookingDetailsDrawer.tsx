@@ -6,22 +6,65 @@ import {
   Trash2,
   FileText,
   CreditCard,
+  Mail,
+  Send,
 } from 'lucide-react'
 import { useBookings } from '../../../context/BookingsContext'
+import { useToast } from '../../../components/ui/Toast'
+import { bookingsService } from '../../../services/bookingsService'
 import type { BookingStatus } from '../../../types/booking.types'
 
 export const BookingDetailsDrawer: React.FC = () => {
   const { selectedBooking, setSelectedBooking, updateBookingStatus, recordBookingPayment, retryLeadSync, deleteBooking } = useBookings()
+  const { toast } = useToast()
   const [addPaymentAmount, setAddPaymentAmount] = useState('')
   const [isAddingPayment, setIsAddingPayment] = useState(false)
+
+  // Voucher Email state
+  const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false)
+  const [voucherEmail, setVoucherEmail] = useState('')
+  const [voucherCustomMessage, setVoucherCustomMessage] = useState('')
+  const [isSendingVoucher, setIsSendingVoucher] = useState(false)
 
   const [isSavingPayment, setIsSavingPayment] = useState(false)
   useEffect(() => {
     setAddPaymentAmount('')
     setIsAddingPayment(false)
+    if (selectedBooking) {
+      setVoucherEmail(selectedBooking.email || '')
+      setVoucherCustomMessage(`Here is your travel voucher confirmation for your journey to ${selectedBooking.destination}.`)
+    }
   }, [selectedBooking?.id])
 
   const [syncingLead, setSyncingLead] = useState(false)
+
+  const handleSendVoucher = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedBooking || isSendingVoucher) return
+    const targetEmail = voucherEmail.trim()
+    if (!targetEmail) {
+      toast({ type: 'error', title: 'Customer email is required' })
+      return
+    }
+
+    setIsSendingVoucher(true)
+    try {
+      const res = await bookingsService.sendVoucherEmail(selectedBooking.id, {
+        email: targetEmail,
+        customMessage: voucherCustomMessage.trim() || undefined,
+      })
+      toast({
+        type: 'success',
+        title: res.mocked ? 'Voucher simulated (SMTP pending in .env)' : 'Voucher sent successfully',
+        description: res.message,
+      })
+      setIsVoucherModalOpen(false)
+    } catch (error) {
+      toast({ type: 'error', title: 'Failed to send voucher email', description: (error as Error).message })
+    } finally {
+      setIsSendingVoucher(false)
+    }
+  }
 
   if (!selectedBooking) return null
 
@@ -131,6 +174,26 @@ export const BookingDetailsDrawer: React.FC = () => {
                   {selectedBooking.email || 'N/A'}
                 </span>
               </div>
+            </div>
+
+            {/* Travel Voucher Email Dispatch Card */}
+            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-emerald-950 block">Booking Voucher</span>
+                  <span className="text-[10px] text-emerald-700 font-medium block">Email confirmation & voucher to traveller</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsVoucherModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 transition shadow-xs cursor-pointer"
+              >
+                <Send className="w-3 h-3" /> Send
+              </button>
             </div>
 
             {/* Travel Details */}
@@ -271,6 +334,102 @@ export const BookingDetailsDrawer: React.FC = () => {
           </div>
         </aside>
       </div>
+
+      {/* Travel Voucher Email Modal */}
+      {isVoucherModalOpen && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl p-6 max-w-md w-full shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Send Travel Voucher
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Destination: {selectedBooking.destination}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsVoucherModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendVoucher} className="space-y-4">
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Traveller:</span>
+                  <span className="font-bold text-slate-700">{selectedBooking.customerName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Status:</span>
+                  <span className="font-bold text-emerald-600">{selectedBooking.status}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Departure:</span>
+                  <span className="font-semibold text-slate-700">{selectedBooking.departure || 'Not set'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Pax:</span>
+                  <span className="font-semibold text-slate-700">{selectedBooking.travellers} Travellers</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Recipient Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="traveller@gmail.com"
+                  value={voucherEmail}
+                  onChange={(e) => setVoucherEmail(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Custom Message for Traveller
+                </label>
+                <textarea
+                  rows={3}
+                  value={voucherCustomMessage}
+                  onChange={(e) => setVoucherCustomMessage(e.target.value)}
+                  placeholder="Any flight, hotel or check-in instructions..."
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsVoucherModalOpen(false)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSendingVoucher}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {isSendingVoucher ? 'Sending...' : 'Send Voucher Email'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

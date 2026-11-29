@@ -7,6 +7,7 @@ import {
   updateInvoice,
   recordPayment,
   deleteInvoice,
+  sendInvoiceEmailHandler,
 } from '../controllers/invoiceController';
 
 const router = Router();
@@ -18,6 +19,7 @@ router.get('/:id', getInvoiceById);
 router.post('/', createInvoice);
 router.put('/:id', updateInvoice);
 router.post('/:id/payments', recordPayment);
+router.post('/:id/send-email', sendInvoiceEmailHandler);
 router.delete('/:id', deleteInvoice);
 
 export default router;

@@ -72,5 +72,4 @@ coverage/
 config.bat
 
 # Server credentials and local MongoDB data
-.env
 /backend/.local-mongo/

@@ -3,6 +3,7 @@ import { AuthenticatedRequest } from '../types';
 import { Invoice, IInvoice } from '../models/Invoice';
 import { Organization } from '../models/Organization';
 import { autoDetectBookingForInvoice, syncBookingFromInvoices } from '../services/bookingFinanceSync';
+import { sendInvoiceEmail } from '../utils/emailService';
 
 const formatInvoice = (inv: IInvoice) => ({
   id: inv._id.toString(),
@@ -324,5 +325,69 @@ export const deleteInvoice = async (req: AuthenticatedRequest, res: Response): P
   } catch (error: any) {
     console.error('[InvoiceController] deleteInvoice error:', error);
     res.status(500).json({ error: error.message || 'Failed to delete invoice' });
+  }
+};
+
+// 7. SEND INVOICE VIA EMAIL
+export const sendInvoiceEmailHandler = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const orgId = req.user?.organizationId;
+    const { id } = req.params;
+    const { email, customMessage } = req.body;
+
+    const invoice = await Invoice.findOne({ _id: id, organizationId: orgId });
+    if (!invoice) {
+      res.status(404).json({ error: 'Invoice not found' });
+      return;
+    }
+
+    const targetEmail = (email || invoice.customerEmail || '').trim();
+    if (!targetEmail) {
+      res.status(400).json({ error: 'A valid customer email is required to send the invoice' });
+      return;
+    }
+
+    // Fetch agency details for branding
+    const organization = await Organization.findById(orgId).select('name logoUrl').lean();
+    const agencyName = organization?.name || 'GrowMe CRM';
+
+    // If customerEmail was missing or changed, update invoice record
+    if (email && email.trim() && invoice.customerEmail !== email.trim()) {
+      invoice.customerEmail = email.trim();
+      await invoice.save();
+    }
+
+    const result = await sendInvoiceEmail({
+      toEmail: targetEmail,
+      recipientName: invoice.customerName,
+      invoiceNumber: invoice.invoiceNumber,
+      totalAmount: invoice.totalAmount,
+      paidAmount: invoice.paidAmount,
+      dueDate: invoice.dueDate ? new Date(invoice.dueDate).toISOString().split('T')[0] : undefined,
+      issueDate: invoice.issueDate ? new Date(invoice.issueDate).toISOString().split('T')[0] : undefined,
+      destination: invoice.destination,
+      items: invoice.items,
+      organizationName: agencyName,
+      currency: invoice.currency,
+      customMessage: customMessage || undefined,
+      status: invoice.status,
+      notes: invoice.notes,
+    });
+
+    if (!result.success) {
+      res.status(500).json({ error: result.error || 'Failed to dispatch invoice email' });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: result.mocked
+        ? `Invoice simulated to ${targetEmail} (configure SMTP in backend/.env for live delivery)`
+        : `Invoice successfully sent to ${targetEmail}`,
+      mocked: result.mocked,
+    });
+  } catch (error: any) {
+    console.error('[InvoiceController] sendInvoiceEmailHandler error:', error);
+    res.status(500).json({ error: error.message || 'Error sending invoice email' });
   }
 };

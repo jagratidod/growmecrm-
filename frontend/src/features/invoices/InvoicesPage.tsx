@@ -15,6 +15,8 @@ import {
   Menu,
   X,
   Trash2,
+  Mail,
+  Send,
 } from 'lucide-react'
 
 interface InvoicesPageProps {
@@ -53,11 +55,58 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
   // Form state
   const [custName, setCustName] = useState('')
   const [custPhone, setCustPhone] = useState('')
+  const [custEmail, setCustEmail] = useState('')
   const [tripName, setTripName] = useState('')
   const [amount, setAmount] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [linkedBookingId, setLinkedBookingId] = useState('')
   const [availableBookings, setAvailableBookings] = useState<Booking[]>([])
+
+  // Email Modal State
+  const [emailModalInvoice, setEmailModalInvoice] = useState<InvoiceRecord | null>(null)
+  const [emailAddress, setEmailAddress] = useState('')
+  const [emailCustomNote, setEmailCustomNote] = useState('')
+  const [isSendingEmail, setIsSendingEmail] = useState(false)
+
+  const openEmailModal = (inv: InvoiceRecord) => {
+    setEmailModalInvoice(inv)
+    setEmailAddress(inv.customerEmail || '')
+    setEmailCustomNote(`Please find attached tax invoice ${inv.invoiceNumber} for your trip to ${inv.destination}.`)
+  }
+
+  const handleSendInvoiceEmail = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!emailModalInvoice || isSendingEmail) return
+    const targetEmail = emailAddress.trim()
+    if (!targetEmail) {
+      toast({ type: 'error', title: 'Customer email is required' })
+      return
+    }
+
+    setIsSendingEmail(true)
+    try {
+      const res = await invoicesService.sendInvoiceEmail(emailModalInvoice.id, {
+        email: targetEmail,
+        customMessage: emailCustomNote.trim() || undefined,
+      })
+      toast({
+        type: 'success',
+        title: res.mocked ? 'Email simulated (SMTP pending in .env)' : 'Invoice emailed successfully',
+        description: res.message,
+      })
+      // Update local invoice state if email was added
+      setInvoices((prev) =>
+        prev.map((item) =>
+          item.id === emailModalInvoice.id ? { ...item, customerEmail: targetEmail } : item
+        )
+      )
+      setEmailModalInvoice(null)
+    } catch (error) {
+      toast({ type: 'error', title: 'Failed to send invoice email', description: (error as Error).message })
+    } finally {
+      setIsSendingEmail(false)
+    }
+  }
 
   useEffect(() => {
     if (isNewModalOpen) {
@@ -72,6 +121,7 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
     if (b) {
       if (b.customerName) setCustName(b.customerName)
       if (b.phone) setCustPhone(b.phone)
+      if (b.email) setCustEmail(b.email)
       if (b.destination) setTripName(b.destination)
       const balance = Math.max(0, (b.totalAmount || 0) - (b.amountPaid || 0))
       setAmount(String(balance || b.totalAmount || ''))
@@ -88,6 +138,7 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
       const { invoice } = await invoicesService.createInvoice({
         customerName: custName.trim(),
         customerPhone: custPhone.trim(),
+        customerEmail: custEmail.trim() || undefined,
         destination: tripName.trim(),
         linkedBookingId: linkedBookingId || undefined,
         dueDate: dueDate || undefined,
@@ -97,6 +148,7 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
       setIsNewModalOpen(false)
       setCustName('')
       setCustPhone('')
+      setCustEmail('')
       setTripName('')
       setAmount('')
       setDueDate('')
@@ -317,6 +369,13 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
+                              onClick={() => openEmailModal(inv)}
+                              className="p-1.5 rounded-lg text-slate-600 hover:text-brand hover:bg-purple-50 transition cursor-pointer"
+                              title="Email Invoice to Customer"
+                            >
+                              <Mail className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => setPreviewInvoice(inv)}
                               className="p-1.5 rounded-lg text-slate-600 hover:text-brand hover:bg-purple-50 transition cursor-pointer"
                               title="View & Print Invoice"
@@ -408,9 +467,21 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
                 </label>
                 <input
                   type="text"
-
                   value={custPhone}
                   onChange={(e) => setCustPhone(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Customer Email (For sending invoice PDF/email)
+                </label>
+                <input
+                  type="email"
+                  placeholder="customer@example.com"
+                  value={custEmail}
+                  onChange={(e) => setCustEmail(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
                 />
               </div>
@@ -486,8 +557,19 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
               </span>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    const target = previewInvoice
+                    setPreviewInvoice(null)
+                    openEmailModal(target)
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-brand text-xs font-semibold hover:bg-purple-100 transition cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5" />
+                  Email to Customer
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   Print / Save PDF
@@ -578,6 +660,97 @@ export const InvoicesPage: React.FC<InvoicesPageProps> = ({ onNavigateMenu }) =>
                 </p>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Send Invoice Email Modal */}
+      {emailModalInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-purple-50 text-brand flex items-center justify-center">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-800">
+                    Email Invoice {emailModalInvoice.invoiceNumber}
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Send branded tax invoice directly to the customer
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEmailModalInvoice(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendInvoiceEmail} className="space-y-4">
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Customer:</span>
+                  <span className="font-bold text-slate-700">{emailModalInvoice.customerName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Trip / Tour:</span>
+                  <span className="font-semibold text-slate-700 truncate max-w-[200px]">{emailModalInvoice.destination}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">Total Billed:</span>
+                  <span className="font-bold text-brand">₹{emailModalInvoice.totalAmount.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Recipient Email Address *
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="client@gmail.com"
+                  value={emailAddress}
+                  onChange={(e) => setEmailAddress(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Custom Note / Message for Customer
+                </label>
+                <textarea
+                  rows={3}
+                  value={emailCustomNote}
+                  onChange={(e) => setEmailCustomNote(e.target.value)}
+                  placeholder="Add any specific message or bank instruction here..."
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-brand"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalInvoice(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSendingEmail}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {isSendingEmail ? 'Sending...' : 'Send Invoice Email'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

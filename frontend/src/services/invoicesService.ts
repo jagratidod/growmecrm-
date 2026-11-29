@@ -121,4 +121,15 @@ export const invoicesService = {
       method: 'DELETE',
     });
   },
+
+  // 7. Send invoice via Email
+  async sendInvoiceEmail(
+    id: string,
+    payload?: { email?: string; customMessage?: string }
+  ): Promise<{ success: boolean; message: string; mocked?: boolean }> {
+    return request<{ success: boolean; message: string; mocked?: boolean }>(`/invoices/${id}/send-email`, {
+      method: 'POST',
+      body: JSON.stringify(payload || {}),
+    });
+  },
 };
